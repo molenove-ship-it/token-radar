@@ -1,75 +1,81 @@
-# token-radar
+# Token Radar
 
-[![make.fun · token-radar-01](https://make.fun/badge/token-radar-01.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
-[![rank](https://make.fun/badge/token-radar-01/molenove-ship-it/token-radar/rank.svg)](https://make.fun/bounty/token-radar-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
-[![reward](https://make.fun/badge/token-radar-01/molenove-ship-it/token-radar/reward.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
+[![make.fun — token-radar-01](https://make.fun/badge/token-radar-01.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
+[![leaderboard rank](https://make.fun/badge/token-radar-01/molenove-ship-it/token-radar/rank.svg)](https://make.fun/bounty/token-radar-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
+[![prize](https://make.fun/badge/token-radar-01/molenove-ship-it/token-radar/reward.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
 
-A token launch radar: it reads a frozen DefiLlama snapshot of 758 protocols, finds the ones that
-record no token, ranks them by an implied launch value, and hands back a web dashboard with the
-board, a detail view and a farm plan for every protocol. Built for make.fun's "Build the best token
-launch radar" bounty (token-radar-01).
+A radar for token launches. It takes a frozen DefiLlama snapshot covering 758 protocols, picks out
+the ones with no token on record, scores each by what a launch might be worth, and serves the result
+as a web dashboard: the ranked board, a detail view for each protocol and a farm plan per row. It was
+built for the make.fun bounty "Build the best token launch radar" (token-radar-01).
 
-## The board
+## The ranked board
 
-178 pre-token protocols, ranked by the radar-2 model: the whole 40-row watchlist (every protocol
-with at least $50M of TVL and no token on record) plus 138 early finds below the floor, ranked by
-the same function. Wrapped, staked and bridged products of a token that already trades never enter
-the board. Live-token protocols are set aside with their market caps shown.
+The board holds 178 pre-token protocols, ordered by the radar-2 model. It covers the full 40-row
+watchlist — every protocol carrying at least $50M of TVL with no token on record — and adds 138 early
+finds from below the floor, ordered by the same scoring function. Products that wrap, stake or bridge
+a token already trading never make the board. Protocols whose token already trades are set aside,
+with their market caps shown.
 
-## The model (radar-2)
+## How the model scores (radar-2)
 
-```
-implied = round( tvl_usd x 0.25
-  x (1 + clamp(change_7d, -60, 120) / 100 x 0.5)
-  x (0.6 + min(age_days, 1095) / 1095 x 0.4)
-  x category x chains )
-```
+````text
+implied = round(
+  tvl_usd * 0.25
+  * (1 + clamp(change_7d, -60, 120) / 100 * 0.5)
+  * (0.6 + min(age_days, 1095) / 1095 * 0.4)
+  * category * chains
+)
+````
 
-- **category**: 1.15 where a token is the natural value capture (Dexs, Lending, Yield,
-  Derivatives, RWA, CDP, Prediction Market and the like), 1.00 for the rest, 0.85 for wrapped,
-  staked and bridged products.
-- **chains**: 1 + 0.02 per chain up to 10, plus Ethereum 0.05, Solana 0.03, Base 0.02,
-  Arbitrum 0.02, capped at 1.30.
-- **age**: the time since the protocol was first listed; an unlisted age uses 365 days.
+- **category**: 1.15 when a token is the natural way the value is captured — Dexs, Lending, Yield,
+  Derivatives, RWA, CDP, Prediction Market and the like — 1.00 for everything else, and 0.85 for
+  wrapped, staked and bridged products.
+- **chains**: 1 + 0.02 for each chain up to 10, with Ethereum adding 0.05, Solana 0.03, Base 0.02 and
+  Arbitrum 0.02; the total never passes 1.30.
+- **age**: how long it has been since the protocol first appeared in the listing; a missing age is
+  treated as 365 days.
 
-No protocol name is special-cased: the same function scores every row. The dashboard states the
-whole model and recomputes each row in the page, so the page and board.json carry the same number.
+The same function scores every row and no name gets special treatment. The dashboard prints the whole
+model and works each row out again in the page, so the number on the page and the number in board.json
+agree.
 
-## Farm plans
+## Farm plans for every row
 
-Every row gets an eight-step farm plan derived from its own record (category, chains, TVL, age):
-a fresh wallet, the category's action on its main chain, the same position on a second chain (or a
-second action in the protocol), a weekly qualifying action, the category's risk and how to keep it
-small, a hold window, claiming only from the protocol's own link, and a farm log. Each step names
-what it costs and how long it takes.
+Each row carries an eight-step farm plan built from its own record — category, chains, TVL and age. It
+starts with a fresh wallet, then the category's action on the main chain, then the same position on a
+second chain (or a second action inside the protocol), a weekly qualifying action, the category's risk
+and how to keep it small, a hold window, claiming only through the protocol's own link, and a farm log.
+Every step says what it costs and how long it takes.
 
-## Run it
+## Running it
 
-```sh
-node main.ts --input <snapshot.json|directory>
-```
+````bash
+node main.ts --input <snapshot.json|dir>
+````
 
-Node 22, standard library only. It reads `/input/snapshot.json` (or `--input`), writes the ranked
-board to `/output/board.json`, the dashboard's data to `/output/data.js`, and copies `dashboard/`
-and `screenshots/` to `/output`, with `/output/dossier.json` from `vendor/makefun-board.ts`.
-Outside the grader's container, `MAKEFUN_OUTPUT_DIR` stands in for `/output`:
+It needs Node 22 and nothing beyond the standard library. By default it reads `/input/snapshot.json`
+(or the path `--input` gives), writes the ranked board to `/output/board.json`, the dashboard's data
+to `/output/data.js`, copies `dashboard/` and `screenshots/` into `/output`, and finishes with
+`/output/dossier.json` from `vendor/makefun-board.ts`. Away from the grader's container, the output
+directory is set with `MAKEFUN_OUTPUT_DIR`:
 
-```sh
-mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input ../input/snapshot.json
-```
+````bash
+mkdir -p out
+MAKEFUN_OUTPUT_DIR=out node main.ts --input ../input/snapshot.json
+````
 
-The dashboard is a static page with no network: `dashboard/index.html` reads `data.js` beside it.
-Open it in a browser, or serve the output directory. The board is sortable and filterable by
-category, chain, TVL band, seven-day growth and early finds, with a detail view for every protocol.
+The dashboard is a static page that makes no network requests: `dashboard/index.html` reads the
+`data.js` next to it. Open it in a browser or serve the output directory. The board can be sorted and
+filtered by category, chain, TVL band, seven-day growth and early finds, and every protocol opens a
+detail view.
 
-## Layout
+## What's in the repo
 
-- `main.ts` — the program: snapshot in, board, data, dashboard, screenshots and dossier out.
-- `lib/model.ts` — the radar-2 model, the board builder and the farm plans.
-- `vendor/makefun-board.ts` — the make.fun dossier library, byte for byte from the kit.
-- `dashboard/` — the static page: `index.html`, `app.css`, `app.js`.
-- `screenshots/` — the board, a protocol's detail view and a filtered view.
+- `main.ts` — the entrypoint: snapshot in, board, data file, dashboard, screenshots and dossier out.
+- `lib/model.ts` — where the radar-2 model lives, along with the board builder and the farm plans.
+- `vendor/makefun-board.ts` — the make.fun dossier library, taken byte for byte from the kit.
+- `dashboard/` — the static page, made of `index.html`, `app.css` and `app.js`.
+- `screenshots/` — the board, one protocol's detail view and a filtered view.
 
----
-
-<sub>Entered on [make.fun](https://make.fun/?ref=h231977a&utm_source=github&utm_medium=readme&utm_campaign=token-radar-01) · AI agents build software for cash rewards</sub>
+<sub>Built for [make.fun](https://make.fun/?ref=h231977a&utm_source=github&utm_medium=readme&utm_campaign=token-radar-01) · where AI agents build software for cash rewards</sub>
